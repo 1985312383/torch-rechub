@@ -40,8 +40,8 @@ def pa_array_to_tensor(arr: pa.Array) -> torch.Tensor:
     if len(pc.unique(pc.list_value_length(arr))) > 1:
         raise ValueError("Cannot convert the ragged nested array.")
 
-    arr = pc.cast(arr, pa.list_(pa.float32()))
-    np_arr = _to_writable_numpy(arr.values)  # type: ignore[attr-defined]
+    values = pc.list_flatten(arr)
+    np_arr = _to_writable_numpy(pc.cast(values, pa.float32()))
 
     # For empty list-of-lists, define output shape as (0, 0); otherwise infer width.
     return torch.from_numpy(np_arr.reshape(len(arr), -1 if len(arr) > 0 else 0))

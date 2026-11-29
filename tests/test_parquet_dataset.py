@@ -35,13 +35,16 @@ def test_parquet_loading(tmp_path, num_workers):
     paths = []
     for part in range(3):
         path = tmp_path / f"part{part}.parquet"
-        pq.write_table(pa.table({"id": range(part * 7, (part + 1) * 7)}), path)
+        ids = range(part * 7, (part + 1) * 7)
+        history = pa.array([[i, i + 1] for i in ids], type=pa.list_(pa.float32()))
+        pq.write_table(pa.table({"id": ids, "history": history}), path)
         paths.append(str(path))
-    dataset = ParquetIterableDataset(paths, columns=["id"], batch_size=4)
+    dataset = ParquetIterableDataset(paths, columns=["id", "history"], batch_size=4)
     loader = DataLoader(dataset, batch_size=None, num_workers=num_workers)
     seen = []
     for batch in loader:
         assert isinstance(batch["id"], torch.Tensor)
+        torch.testing.assert_close(batch["history"], torch.stack([batch["id"], batch["id"] + 1], dim=1))
         seen.extend(batch["id"].tolist())
     # Each input row must appear exactly once, including the last partial batch.
     assert sorted(seen) == list(range(21))
