@@ -189,6 +189,37 @@ class LR(nn.Module):
             return self.fc(x)
 
 
+class FeatureLinear(nn.Module):
+    """First-order logits with independent coefficients for each category and dense value."""
+
+    def __init__(self, features, output_dim=1):
+        super().__init__()
+        self.dense_features = [f for f in features if isinstance(f, DenseFeature)]
+        self.sparse_features = []
+        # Build separate ID tables so a linear coefficient is independent of the deep embedding.
+        for f in features:
+            if isinstance(f, (SparseFeature, SequenceFeature)):
+                params = dict(embed_dim=output_dim, shared_with=f.shared_with, padding_idx=f.padding_idx)
+                if isinstance(f, SequenceFeature):
+                    linear_feature = SequenceFeature(f.name, f.vocab_size, pooling=f.pooling, **params)
+                else:
+                    linear_feature = SparseFeature(f.name, f.vocab_size, **params)
+                self.sparse_features.append(linear_feature)
+        self.embedding = EmbeddingLayer(self.sparse_features)
+        if self.dense_features:
+            self.dense_linear = nn.Linear(sum(f.embed_dim for f in self.dense_features), output_dim, bias=False)
+        self.bias = nn.Parameter(torch.zeros(output_dim))
+
+    def forward(self, x):
+        logit = self.bias
+        if self.sparse_features:
+            logit = logit + self.embedding(x, self.sparse_features).sum(dim=1)
+        if self.dense_features:
+            dense = self.embedding(x, self.dense_features, squeeze_dim=True)
+            logit = logit + self.dense_linear(dense)
+        return logit
+
+
 class ConcatPooling(nn.Module):
     """Keep original sequence embedding shape.
 

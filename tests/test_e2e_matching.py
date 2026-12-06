@@ -9,7 +9,7 @@ from torch_rechub.trainers import MatchTrainer
 from torch_rechub.utils.data import MatchDataGenerator, df_to_dict
 from torch_rechub.utils.match import gen_model_input, generate_seq_feature_match
 
-matching_models = [mt.DSSM, mt.FaceBookDSSM, mt.YoutubeDNN]
+matching_models = [mt.DSSM, mt.FaceBookDSSM, mt.YoutubeDNN, mt.FM]
 
 
 def create_data_for_mode(n_users, n_items, n_samples, mode, neg_ratio=3):
@@ -87,6 +87,8 @@ def test_matching_e2e(model_class, matching_data, tmp_path):
     # Handle different model architectures
     if model_name == "DSSM":
         params = {"user_features": user_features, "item_features": item_features, "user_params": {"dims": [32]}, "item_params": {"dims": [32]}}
+    elif model_name == "FM":
+        params = {"user_features": user_features, "item_features": item_features}
     elif model_name == "YoutubeDNN":
         # YoutubeDNN needs neg_item_feature for list-wise training
         # Make sure user_tower output dimension matches item embedding dimension

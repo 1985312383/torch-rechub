@@ -26,6 +26,14 @@ def test_ranking_e2e(model_name, tmp_path):
         params.update(wide_features=dense, deep_features=sparse)
     elif model_name == "DeepFM":
         params.update(deep_features=dense, fm_features=sparse)
+    elif model_name in ("NFM", "xDeepFM", "PNN"):
+        params.update(sparse_features=sparse, dense_features=dense)
+    elif model_name == "FNN":
+        params.update(features=features)
+    elif model_name == "MLR":
+        params = dict(features=features)
+    elif model_name == "NCF":
+        params.update(user_features=[sparse[0]], item_features=[sparse[1]])
     elif model_name in ("DCN", "DCNv2", "EDCN"):
         params.update(features=features, n_cross_layers=2)
     elif model_name == "AFM":
@@ -61,6 +69,9 @@ def test_ranking_e2e(model_name, tmp_path):
 
     train, val, test = DataGenerator(subset(0, 32), labels[:32]).generate_dataloader(x_val=subset(32, 48), y_val=labels[32:48], x_test=subset(48, 64), y_test=labels[48:], batch_size=8)
     model = getattr(ranking, model_name)(**params)
+    if model_name == "NCF":
+        for feature in sparse:
+            assert model.gmf_embedding.embed_dict[feature.name].weight is not model.mlp_embedding.embed_dict[feature.name].weight
     initial = {name: value.clone() for name, value in model.named_parameters()}
     trainer = CTRTrainer(model, n_epoch=1, device="cpu", model_path=str(tmp_path), loss_mode=model_name != "DIEN")
     trainer.fit(train, val)
